@@ -97,3 +97,18 @@ tr.complete td { background: #eef8f0; }
 .toast.show { opacity: 1; }
 #lang { font: inherit; font-size: 14px; border-radius: 6px; padding: 6px 8px; border: 1px solid var(--line); }
 #label-size { font: inherit; font-size: 14px; border-radius: 6px; padding: 6px 8px; border: 1px solid var(--line); }
+
+/* ---- Usuarios y base de datos compartida ---- */
+.logged-out .needs-login, .readonly .edit-only { display: none !important; }
+.user-box { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
+.user-box .who-am-i { opacity: .9; }
+.user-box .sync { padding: 2px 8px; border-radius: 10px; background: rgba(255,255,255,.12); }
+.user-box .sync.error { background: #c62828; }
+.card.login { max-width: 420px; margin: 40px auto; }
+.card.login .field { margin-bottom: 10px; }
+.card.login input { width: 100%; }
+.card.notice { border-left: 4px solid var(--accent); }
+.msg { background: #eef4ff; border-radius: 6px; padding: 8px 10px; }
+.meta { font-size: 13px; margin-top: -6px; }
+.who { font-size: 12px; }
+tr.pending td { background: #fff8e6; }

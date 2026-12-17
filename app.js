@@ -1,5 +1,6 @@
 /* Etiquetas de Transporte · Almacén
- * App 100% en el navegador: los datos se guardan en localStorage.
+ * Sin configurar Supabase (config.js), los datos se guardan en localStorage del navegador.
+ * Con Supabase, los datos están en una base de datos compartida con usuarios y roles (cloud.js).
  */
 (function () {
   "use strict";
@@ -26,11 +27,14 @@
     sel.value = lang;
   }
   document.getElementById("lang").addEventListener("change", (e) => {
-    lang = e.target.value; localStorage.setItem("etiquetas-transporte.lang", lang); applyStatic(); route();
+    lang = e.target.value; localStorage.setItem("etiquetas-transporte.lang", lang); applyStatic(); if (CLOUD) renderUserBox(); route();
   });
 
   // ---------- Datos ----------
-  let db = load();
+  const CLOUD = !!(window.Cloud && window.Cloud.enabled);
+  let db = CLOUD ? { shipments: [] } : load();
+  let ready = !CLOUD;      // en modo nube: true cuando hay sesión, rol y datos
+  let profiles = {};       // id -> perfil (para mostrar quién hizo qué)
   let current = null; // id del envío abierto
   let listFilter = "";
 
@@ -42,7 +46,16 @@
     } catch (e) { console.error(e); }
     return { shipments: [] };
   }
-  function save() { localStorage.setItem(STORE_KEY, JSON.stringify(db)); }
+  function save() {
+    if (CLOUD) window.Cloud.schedulePush(db);
+    else localStorage.setItem(STORE_KEY, JSON.stringify(db));
+  }
+  // Permisos: admin y almacén editan todo; el jefe de proyecto consulta y hace el retorno
+  function canEdit() { return !CLOUD || ["admin", "almacen"].includes(window.Cloud.role); }
+  function isAdmin() { return CLOUD && window.Cloud.role === "admin"; }
+  function myName() { const me = CLOUD && window.Cloud.me; return me ? (me.full_name || me.email || "") : ""; }
+  function who(id) { const p = id && profiles[id]; return p ? (p.full_name || p.email || "") : ""; }
+  function fmtStamp(ts) { return ts ? fmtDate(String(ts).slice(0, 10)) + " " + String(new Date(ts).toTimeString()).slice(0, 5) : ""; }
   function uid() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); }
   function today() { return new Date().toISOString().slice(0, 10); }
   function find(id) { return db.shipments.find((s) => s.id === id); }
@@ -53,7 +66,7 @@
     return {
       id: uid(), createdAt: new Date().toISOString(),
       projectName: "", projectNumber: "", destination: "", address: "",
-      projectManager: "", packer: "", date: today(), returnDate: "", notes: "",
+      projectManager: "", packer: myName(), date: today(), returnDate: "", notes: "",
       boxes: [newBox(1)],
     };
   }
@@ -94,9 +107,12 @@
 
   // ---------- Navegación ----------
   function route() {
+    if (!ready) return;
     const h = location.hash.replace(/^#/, "");
     const [view, id] = h.split("/");
-    if ((view === "envio" || view === "retorno") && find(id)) {
+    if (view === "usuarios" && isAdmin()) {
+      current = null; renderUsers();
+    } else if ((view === "envio" || view === "retorno") && find(id)) {
       current = id;
       view === "envio" ? renderEditor() : renderReturn();
     } else {
@@ -108,6 +124,7 @@
   window.addEventListener("hashchange", route);
   document.getElementById("go-home").addEventListener("click", (e) => { e.preventDefault(); location.hash = ""; });
   document.getElementById("btn-new").addEventListener("click", () => {
+    if (!ready || !canEdit()) return;
     const s = newShipment(); db.shipments.unshift(s); save(); location.hash = "envio/" + s.id;
   });
 
@@ -116,7 +133,7 @@
     const q = listFilter.toLowerCase();
     const rows = db.shipments.filter((s) =>
       !q || [s.projectName, s.projectNumber, s.destination, s.projectManager, s.packer].join(" ").toLowerCase().includes(q));
-    app.innerHTML = `
+    app.innerHTML = migrationCard() + `
       <div class="card">
         <div class="row spread">
           <h2>${t("shipments")}</h2>
@@ -125,7 +142,7 @@
         ${db.shipments.length === 0 ? `
           <div class="empty">
             <p>${t("noShipments")}</p>
-            <button class="primary" id="empty-new">${t("createFirst")}</button>
+            ${canEdit() ? `<button class="primary" id="empty-new">${t("createFirst")}</button>` : ""}
           </div>` : `
         <table>
           <thead><tr>
@@ -140,9 +157,9 @@
                 <td>${esc(fmtDate(s.date))}</td>
                 <td>${s.boxes.length}</td>
                 <td><span class="badge ${st.key}">${esc(st.text)}</span></td>
-                <td class="act" style="white-space:nowrap">
+                <td class="act" style="white-space:nowrap">${canEdit() ? `
                   <button class="small" data-dup="${s.id}" title="${t("duplicate")}">⧉</button>
-                  <button class="small danger" data-del="${s.id}" title="${t("delete")}">✕</button>
+                  <button class="small danger" data-del="${s.id}" title="${t("delete")}">✕</button>` : ""}
                 </td>
               </tr>`; }).join("")}
           </tbody>
@@ -155,6 +172,7 @@
       listFilter = search.value; renderList();
       const s2 = document.getElementById("search"); s2.focus(); s2.setSelectionRange(s2.value.length, s2.value.length);
     });
+    bindMigration();
     const en = document.getElementById("empty-new");
     if (en) en.addEventListener("click", () => document.getElementById("btn-new").click());
 
@@ -171,7 +189,8 @@
       e.stopPropagation();
       const s = JSON.parse(JSON.stringify(find(b.dataset.dup)));
       s.id = uid(); s.createdAt = new Date().toISOString(); s.date = today(); s.returnDate = "";
-      s.boxes.forEach((bx) => { bx.id = uid(); bx.items.forEach((it) => { it.id = uid(); it.returned = null; it.note = ""; }); });
+      s.boxes.forEach((bx) => { bx.id = uid(); bx.items.forEach((it) => { it.id = uid(); it.returned = null; it.note = ""; delete it._returnedBy; delete it._returnedAt; }); });
+      delete s._meta; if (CLOUD) s.packer = s.packer || myName();
       db.shipments.unshift(s); save(); location.hash = "envio/" + s.id; toast(t("duplicated"));
     }));
   }
@@ -233,6 +252,10 @@
 
       <div class="card">
         <h2>${t("shipmentData")}</h2>
+        ${s._meta ? `<p class="muted meta">${[
+          s._meta.createdBy ? t("createdBy", esc(who(s._meta.createdBy)), esc(fmtStamp(s.createdAt))) : "",
+          s._meta.updatedBy ? t("updatedBy", esc(who(s._meta.updatedBy)), esc(fmtStamp(s._meta.updatedAt))) : "",
+        ].filter(Boolean).join(" · ")}</p>` : ""}
         <div class="grid">
           ${FIELDS.map(([k, label, req, type]) => `
             <div class="field">
@@ -281,6 +304,11 @@
       </div>`;
 
     bindEditor(s);
+    if (!canEdit()) {
+      app.querySelectorAll("[data-field],[data-boxfield],[data-itemfield],[data-company]").forEach((el) => { el.disabled = true; });
+      app.querySelectorAll("#add-box,[data-additem],[data-delitem],[data-delbox],[data-boxup],[data-boxdown],#logo-del,#logo-reset,#logo-file")
+        .forEach((el) => { (el.id === "logo-file" ? el.parentElement : el).style.display = "none"; });
+    }
   }
 
   function bindEditor(s) {
@@ -414,6 +442,7 @@
       <div class="card">
         <h2>${t("returnControl")} · ${esc(shipmentTitle(s))}</h2>
         <p class="muted" style="margin-top:-6px">${t("returnSub", esc(s.destination), esc(fmtDate(s.date)), esc(s.projectManager))}</p>
+        ${s._meta && s._meta.returnCheckedBy ? `<p class="muted meta">${t("returnCheckedBy", esc(who(s._meta.returnCheckedBy)), esc(fmtStamp(s._meta.returnCheckedAt)))}</p>` : ""}
         <div class="grid" style="margin-bottom:12px">
           <div class="field"><label for="f-returnDate">${t("returnDate")}</label>
             <input id="f-returnDate" type="date" value="${esc(s.returnDate)}"></div>
@@ -444,7 +473,7 @@
                 return `
                 <tr data-item="${it.id}" class="${counted ? (m ? "missing" : "complete") : ""}">
                   <td class="act"><input type="checkbox" data-ok ${counted && !m ? "checked" : ""}></td>
-                  <td>${esc(it.description)}</td>
+                  <td>${esc(it.description)}${counted && it._returnedBy ? `<div class="muted who">✓ ${esc(who(it._returnedBy))} · ${esc(fmtStamp(it._returnedAt))}</div>` : ""}</td>
                   <td>${esc(it.ref)}</td>
                   <td class="num">${qty(it)}</td>
                   <td class="num"><input type="number" min="0" step="any" data-ret value="${counted ? esc(it.returned) : ""}" placeholder="0"></td>
@@ -464,23 +493,32 @@
     app.querySelectorAll("tr[data-item]").forEach((tr) => {
       const it = byId[tr.dataset.item];
       tr.querySelector("[data-ok]").addEventListener("change", (e) => {
-        it.returned = e.target.checked ? qty(it) : null; touchReturnDate(s); save(); renderReturnKeepScroll();
+        it.returned = e.target.checked ? qty(it) : null; stampReturn(it); touchReturnDate(s); save(); renderReturnKeepScroll();
       });
       tr.querySelector("[data-ret]").addEventListener("change", (e) => {
-        it.returned = e.target.value === "" ? null : e.target.value; touchReturnDate(s); save(); renderReturnKeepScroll();
+        it.returned = e.target.value === "" ? null : e.target.value; stampReturn(it); touchReturnDate(s); save(); renderReturnKeepScroll();
       });
       tr.querySelector("[data-note]").addEventListener("input", (e) => { it.note = e.target.value; save(); });
     });
     document.getElementById("all-ok").addEventListener("click", () => {
-      all.forEach(({ it }) => { it.returned = qty(it); }); touchReturnDate(s); save(); renderReturnKeepScroll();
+      all.forEach(({ it }) => { it.returned = qty(it); stampReturn(it); }); touchReturnDate(s); save(); renderReturnKeepScroll();
     });
     document.getElementById("all-reset").addEventListener("click", () => {
       if (!confirm(t("confirmReset"))) return;
-      all.forEach(({ it }) => { it.returned = null; }); save(); renderReturnKeepScroll();
+      all.forEach(({ it }) => { it.returned = null; stampReturn(it); }); save(); renderReturnKeepScroll();
     });
     document.getElementById("btn-report").addEventListener("click", () => pdfReturn(s));
   }
-  function touchReturnDate(s) { if (!s.returnDate) s.returnDate = today(); }
+  // Quién contó cada línea (se ve al momento; la base de datos lo registra igual por su cuenta)
+  function stampReturn(it) {
+    if (!CLOUD || !window.Cloud.me) return;
+    if (it.returned === null || it.returned === "") { delete it._returnedBy; delete it._returnedAt; }
+    else { it._returnedBy = window.Cloud.me.id; it._returnedAt = new Date().toISOString(); }
+  }
+  function touchReturnDate(s) {
+    if (!s.returnDate) s.returnDate = today();
+    if (!s.returnBy && myName()) s.returnBy = myName();
+  }
   function renderReturnKeepScroll() { const y = window.scrollY; renderReturn(); window.scrollTo(0, y); }
 
   // ---------- PDF ----------
@@ -497,11 +535,21 @@
   // Datos de la empresa para el pie de etiqueta (logo, web, teléfono)
   const COMPANY_KEY = STORE_KEY + ".company";
   const COMPANY_DEFAULT = { name: "mu&te", sub: "PRODUCTIONS", web: "www.mu-te.de", phone: "+49 711 25 25 92 00", logo: "" };
+  let companyCloud = null; // en modo nube: ajustes compartidos por todos
   function getCompany() {
+    if (CLOUD && companyCloud) return Object.assign({}, COMPANY_DEFAULT, companyCloud);
     try { return Object.assign({}, COMPANY_DEFAULT, JSON.parse(localStorage.getItem(COMPANY_KEY) || "{}")); }
     catch (e) { return Object.assign({}, COMPANY_DEFAULT); }
   }
-  function saveCompany(c) { localStorage.setItem(COMPANY_KEY, JSON.stringify(c)); }
+  let companyTimer;
+  function saveCompany(c) {
+    try { localStorage.setItem(COMPANY_KEY, JSON.stringify(c)); } catch (e) { console.error(e); }
+    if (CLOUD && canEdit()) {
+      companyCloud = c;
+      clearTimeout(companyTimer);
+      companyTimer = setTimeout(() => window.Cloud.saveSetting("company", c).catch((e) => { console.error(e); toast(t("saveError")); }), 800);
+    }
+  }
 
   // Pie: logo abajo a la izquierda, web y teléfono abajo a la derecha. Devuelve la altura usada.
   function drawCompanyFooter(doc, X0, Y0, BW, BH, k) {
@@ -880,34 +928,305 @@
 
   // ---------- Copia de seguridad ----------
   document.getElementById("btn-export").addEventListener("click", () => {
-    const blob = new Blob([JSON.stringify({ app: "etiquetas-transporte", version: 1, exportedAt: new Date().toISOString(), ...db }, null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify({ app: "etiquetas-transporte", version: 1, exportedAt: new Date().toISOString(), ...db }, (k, v) => (k.startsWith("_") ? undefined : v), 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob); a.download = `copia_envios_${today()}.json`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
   document.getElementById("file-import").addEventListener("change", async (e) => {
     const f = e.target.files[0]; e.target.value = "";
-    if (!f) return;
+    if (!f || !ready || !canEdit()) return;
     try {
       const data = JSON.parse(await f.text());
       if (!Array.isArray(data.shipments)) throw new Error("formato");
+      mergeShipments(data.shipments);
+    } catch (err) {
+      alert(t("importError"));
+    }
+  });
+  // Junta envíos (de una copia .json o de este navegador) con los que ya hay. Devuelve false si se cancela.
+  function mergeShipments(list) {
+    {
+      const data = { shipments: list.map(cleanShipment) };
       const ids = new Set(db.shipments.map((s) => s.id));
       const nuevos = data.shipments.filter((s) => !ids.has(s.id));
       const repes = data.shipments.length - nuevos.length;
       let msg = t("importSummary", data.shipments.length, nuevos.length, repes);
       if (repes) msg += "\n\n" + t("importUpdate");
       else msg += "\n\n" + t("importAsk");
-      if (!confirm(msg)) return;
+      if (!confirm(msg)) return false;
       data.shipments.forEach((s) => {
         const i = db.shipments.findIndex((x) => x.id === s.id);
         if (i >= 0) db.shipments[i] = s; else db.shipments.push(s);
       });
       save(); route(); toast(t("imported"));
-    } catch (err) {
-      alert(t("importError"));
+      return true;
     }
-  });
+  }
+  // Asegura que un envío importado tiene la forma esperada
+  function cleanShipment(s) {
+    const out = Object.assign(newShipment(), s, { packer: s.packer || "" });
+    delete out._meta;
+    if (!out.id) out.id = uid();
+    out.boxes = (Array.isArray(s.boxes) ? s.boxes : []).map((b, bi) => ({
+      id: b.id || uid(), number: bi + 1, label: b.label || "", weight: b.weight || "",
+      items: (Array.isArray(b.items) ? b.items : []).map((it) => ({
+        id: it.id || uid(), qty: it.qty ?? "", description: it.description || "", ref: it.ref || "",
+        returned: it.returned === undefined || it.returned === "" ? null : it.returned, note: it.note || "",
+      })),
+    }));
+    return out;
+  }
+
+  // ---------- Pasar los datos de este navegador a la base compartida ----------
+  const MIGRATED_KEY = STORE_KEY + ".subidoNube";
+  function localShipments() {
+    if (!CLOUD || !canEdit() || localStorage.getItem(MIGRATED_KEY)) return [];
+    return load().shipments;
+  }
+  function migrationCard() {
+    const n = localShipments().length;
+    if (!n) return "";
+    return `
+      <div class="card notice">
+        <b>${t("migrateTitle", n)}</b>
+        <p class="muted" style="margin:6px 0 10px">${t("migrateHelp")}</p>
+        <div class="row">
+          <button class="primary" id="mig-go">${t("migrateBtn")}</button>
+          <button id="mig-hide">${t("migrateHide")}</button>
+        </div>
+      </div>`;
+  }
+  function bindMigration() {
+    const go = document.getElementById("mig-go");
+    if (!go) return;
+    go.addEventListener("click", () => {
+      if (mergeShipments(localShipments())) localStorage.setItem(MIGRATED_KEY, new Date().toISOString());
+    });
+    document.getElementById("mig-hide").addEventListener("click", () => {
+      localStorage.setItem(MIGRATED_KEY, "oculto"); renderList();
+    });
+  }
+
+  // ---------- Usuarios (solo admin) ----------
+  const ROLES = ["admin", "almacen", "jefe", "pendiente"];
+  async function renderUsers() {
+    app.innerHTML = `<div class="card"><p class="muted">${t("loading")}</p></div>`;
+    let list;
+    try { list = await window.Cloud.loadProfiles(); } catch (e) { console.error(e); app.innerHTML = `<div class="card"><p>${t("loadError")}</p></div>`; return; }
+    list.forEach((p) => { profiles[p.id] = p; });
+    if (location.hash !== "#usuarios") return;
+    app.innerHTML = `
+      <div class="toolbar row spread"><button data-nav="">${t("back")}</button></div>
+      <div class="card">
+        <h2>${t("usersTitle")}</h2>
+        <p class="muted" style="margin-top:-6px">${t("usersHelp")}</p>
+        <table>
+          <thead><tr><th>${t("userName")}</th><th>${t("userEmail")}</th><th>${t("userRole")}</th><th>${t("userSince")}</th></tr></thead>
+          <tbody>
+            ${list.map((p) => `
+              <tr data-user="${p.id}" class="${p.role === "pendiente" ? "pending" : ""}">
+                <td><input type="text" data-uname value="${esc(p.full_name || "")}"></td>
+                <td>${esc(p.email)}</td>
+                <td><select data-urole ${p.id === window.Cloud.me.id ? "disabled" : ""}>
+                  ${ROLES.map((r) => `<option value="${r}" ${p.role === r ? "selected" : ""}>${t("role_" + r)}</option>`).join("")}
+                </select></td>
+                <td>${esc(fmtDate(String(p.created_at).slice(0, 10)))}</td>
+              </tr>`).join("")}
+          </tbody>
+        </table>
+        <p class="muted" style="font-size:13px">${t("rolesExplain")}</p>
+      </div>`;
+    app.querySelector("[data-nav]").addEventListener("click", () => { location.hash = ""; });
+    app.querySelectorAll("tr[data-user]").forEach((tr) => {
+      const id = tr.dataset.user;
+      const upd = async (patch) => {
+        const { error } = await window.Cloud.sb.from("profiles").update(patch).eq("id", id);
+        if (error) { console.error(error); toast(t("saveError")); return; }
+        Object.assign(profiles[id], patch); toast(t("saved"));
+        if (patch.role) tr.classList.toggle("pending", patch.role === "pendiente");
+      };
+      tr.querySelector("[data-urole]").addEventListener("change", (e) => upd({ role: e.target.value }));
+      tr.querySelector("[data-uname]").addEventListener("change", (e) => upd({ full_name: e.target.value.trim() }));
+    });
+  }
+
+  // ---------- Barra de usuario ----------
+  function renderUserBox() {
+    const box = document.getElementById("user-box");
+    if (!CLOUD) { box.hidden = true; return; }
+    const me = window.Cloud.me;
+    document.body.classList.toggle("logged-out", !ready);
+    document.body.classList.toggle("readonly", !canEdit());
+    document.querySelector(".foot").innerHTML = t("footerCloud");
+    if (!me) { box.hidden = true; return; }
+    box.hidden = false;
+    const st = window.Cloud.state;
+    box.innerHTML = `
+      <span class="sync ${st}" title="${t("sync_" + st)}">${st === "saved" ? "✓" : st === "saving" ? "…" : "⚠"} ${t("sync_" + st)}</span>
+      <span class="who-am-i">${esc(myName())} · ${t("role_" + window.Cloud.role)}</span>
+      ${isAdmin() ? `<button id="btn-users">${t("usersBtn")}</button>` : ""}
+      <button id="btn-logout">${t("logout")}</button>`;
+    const bu = document.getElementById("btn-users");
+    if (bu) bu.addEventListener("click", () => { location.hash = "usuarios"; });
+    document.getElementById("btn-logout").addEventListener("click", async () => {
+      await window.Cloud.flush();
+      await window.Cloud.sb.auth.signOut();
+    });
+  }
+
+  // ---------- Inicio de sesión ----------
+  function renderLogin(mode, msg) {
+    mode = mode || "login";
+    ready = false; renderUserBox();
+    const title = { login: t("loginTitle"), signup: t("signupTitle"), reset: t("resetTitle"), newpass: t("newPassTitle") }[mode];
+    app.innerHTML = `
+      <div class="card login">
+        <h2>${title}</h2>
+        <p class="muted">${mode === "login" ? t("loginHelp") : mode === "signup" ? t("signupHelp") : mode === "reset" ? t("resetHelp") : ""}</p>
+        ${msg ? `<p class="msg">${esc(msg)}</p>` : ""}
+        <form id="auth-form">
+          ${mode === "signup" ? `<div class="field"><label>${t("userName")}</label><input name="name" required autocomplete="name"></div>` : ""}
+          ${mode !== "newpass" ? `<div class="field"><label>${t("userEmail")}</label><input name="email" type="email" required autocomplete="email"></div>` : ""}
+          ${mode !== "reset" ? `<div class="field"><label>${t("password")}</label><input name="password" type="password" required minlength="6" autocomplete="${mode === "login" ? "current-password" : "new-password"}"></div>` : ""}
+          <div class="row" style="margin-top:12px">
+            <button class="primary" type="submit">${{ login: t("loginBtn"), signup: t("signupBtn"), reset: t("resetBtn"), newpass: t("newPassBtn") }[mode]}</button>
+          </div>
+        </form>
+        <div class="row" style="margin-top:14px;font-size:14px">
+          ${mode !== "login" && mode !== "newpass" ? `<button class="link" data-mode="login">${t("haveAccount")}</button>` : ""}
+          ${mode === "login" ? `<button class="link" data-mode="signup">${t("noAccount")}</button>
+          <button class="link" data-mode="reset">${t("forgot")}</button>` : ""}
+        </div>
+      </div>`;
+    app.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => renderLogin(b.dataset.mode)));
+    document.getElementById("auth-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      const btn = e.target.querySelector("button[type=submit]"); btn.disabled = true;
+      const auth = window.Cloud.sb.auth;
+      const here = location.origin + location.pathname;
+      let res;
+      try {
+        if (mode === "login") res = await auth.signInWithPassword({ email: f.get("email"), password: f.get("password") });
+        else if (mode === "signup") {
+          res = await auth.signUp({ email: f.get("email"), password: f.get("password"),
+            options: { data: { full_name: String(f.get("name") || "").trim() }, emailRedirectTo: here } });
+          if (!res.error && !res.data.session) { renderLogin("login", t("checkEmail")); return; }
+        } else if (mode === "reset") {
+          res = await auth.resetPasswordForEmail(f.get("email"), { redirectTo: here });
+          if (!res.error) { renderLogin("login", t("resetSent")); return; }
+        } else if (mode === "newpass") {
+          res = await auth.updateUser({ password: f.get("password") });
+          if (!res.error) { toast(t("passChanged")); recovering = false; startSession(res.data.user, true); return; }
+        }
+      } catch (err) { res = { error: err }; }
+      btn.disabled = false;
+      if (res && res.error) {
+        console.error(res.error);
+        const m = /invalid login/i.test(res.error.message) ? t("badLogin") : res.error.message;
+        const p = app.querySelector(".msg") || Object.assign(document.createElement("p"), { className: "msg" });
+        p.textContent = m; e.target.before(p);
+      }
+    });
+  }
+
+  function renderPending() {
+    app.innerHTML = `
+      <div class="card login">
+        <h2>${t("pendingTitle")}</h2>
+        <p>${t("pendingHelp", esc(window.Cloud.me.email || ""))}</p>
+        <div class="row"><button class="primary" id="pend-retry">${t("retry")}</button></div>
+      </div>`;
+    document.getElementById("pend-retry").addEventListener("click", () => startSession(currentUser, true));
+  }
+
+  // ---------- Arranque en modo nube ----------
+  let recovering = false;
+  let currentUser = null, sessionStarted = null, channel = null, reloadTimer = null, remoteWaiting = false;
+
+  async function startSession(user, force) {
+    if (!user || recovering) return;
+    if (!force && sessionStarted === user.id) return;
+    sessionStarted = user.id; currentUser = user;
+    app.innerHTML = `<div class="card"><p class="muted">${t("loading")}</p></div>`;
+    try {
+      let { data: me, error } = await window.Cloud.sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
+      if (error) throw error;
+      if (!me) me = { id: user.id, email: user.email, full_name: "", role: "pendiente" };
+      window.Cloud.me = me; window.Cloud.role = me.role; profiles[me.id] = me;
+      if (me.role === "pendiente") { ready = false; renderUserBox(); renderPending(); return; }
+      const [data, list, company] = await Promise.all([
+        window.Cloud.loadAll(), window.Cloud.loadProfiles(), window.Cloud.loadSetting("company").catch(() => null),
+      ]);
+      db = data;
+      list.forEach((p) => { profiles[p.id] = p; });
+      companyCloud = company;
+      ready = true;
+      renderUserBox();
+      route();
+      if (!channel) channel = window.Cloud.subscribe(onRemoteChange);
+    } catch (e) {
+      console.error(e);
+      sessionStarted = null;
+      const noSchema = /PGRST205|42P01|schema cache|does not exist/i.test(String((e && (e.code + " " + e.message)) || e));
+      app.innerHTML = `<div class="card"><p>${noSchema ? t("noSchema") : t("loadError")}</p><p class="muted">${esc(e.message || e)}</p>
+        <button class="primary" id="load-retry">${t("retry")}</button></div>`;
+      document.getElementById("load-retry").addEventListener("click", () => startSession(user, true));
+    }
+  }
+
+  // Cambios hechos por otros usuarios: recargar (sin pisar lo que se está escribiendo)
+  function onRemoteChange(payload) {
+    if (payload.table === "profiles" && payload.new && window.Cloud.me && payload.new.id === window.Cloud.me.id
+        && payload.new.role !== window.Cloud.role) { startSession(currentUser, true); return; }
+    clearTimeout(reloadTimer); reloadTimer = setTimeout(applyRemote, 800);
+  }
+  function editingNow() {
+    const a = document.activeElement;
+    return a && app.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+  }
+  async function applyRemote() {
+    if (!ready) return;
+    if (window.Cloud.hasPending() || editingNow()) { remoteWaiting = true; return; }
+    remoteWaiting = false;
+    try {
+      const [data, list, company] = await Promise.all([
+        window.Cloud.loadAll(), window.Cloud.loadProfiles(), window.Cloud.loadSetting("company").catch(() => companyCloud),
+      ]);
+      if (window.Cloud.hasPending() || editingNow()) { remoteWaiting = true; return; }
+      db = data; list.forEach((p) => { profiles[p.id] = p; }); companyCloud = company;
+      const y = window.scrollY; route(); window.scrollTo(0, y);
+    } catch (e) { console.error(e); }
+  }
+  document.addEventListener("focusout", () => setTimeout(() => { if (remoteWaiting) applyRemote(); }, 300));
 
   applyStatic();
-  route();
+  if (!CLOUD) {
+    document.getElementById("user-box").hidden = true;
+    route();
+  } else {
+    app.innerHTML = `<div class="card"><p class="muted">${t("loading")}</p></div>`;
+    document.body.classList.add("logged-out");
+    window.Cloud.onState((st) => {
+      renderUserBox();
+      if (st === "saved" && remoteWaiting) applyRemote();
+    });
+    window.addEventListener("beforeunload", (e) => {
+      if (window.Cloud.hasPending()) { window.Cloud.flush(); e.preventDefault(); e.returnValue = ""; }
+    });
+    window.Cloud.sb.auth.onAuthStateChange((event, session) => {
+      // Las llamadas a Supabase dentro de este aviso pueden bloquearse: se hacen después
+      setTimeout(() => {
+        if (event === "PASSWORD_RECOVERY") { recovering = true; renderLogin("newpass"); return; }
+        if (session && session.user) startSession(session.user);
+        else {
+          sessionStarted = null; currentUser = null; window.Cloud.me = null; window.Cloud.role = "pendiente";
+          db = { shipments: [] }; profiles = {};
+          if (channel) { window.Cloud.sb.removeChannel(channel); channel = null; }
+          if (!document.getElementById("auth-form")) renderLogin(); // un login fallido no borra el aviso
+        }
+      }, 0);
+    });
+  }
 })();
