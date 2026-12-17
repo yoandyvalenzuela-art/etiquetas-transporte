@@ -4,9 +4,19 @@ App web para preparar envíos de material desde el almacén:
 
 1. **Crear el envío** con nombre y número de proyecto, destino, dirección/contacto, jefe de proyecto, quién empacó y fecha.
 2. **Añadir cajas y el material** de cada caja (cantidad, descripción, referencia / nº de serie).
-3. **Imprimir etiquetas en PDF** (una por caja: A4, A5, A6 o térmica 100×150 mm) para pegar en las cajas. Cada etiqueta lleva "CAJA X / N", los datos del proyecto y la lista de contenido.
+3. **Imprimir etiquetas** (una por caja) para pegar en las cajas: **Zebra / ZDesigner 100×100 mm** (por defecto), A4, A5, A6 o térmica 100×150 mm. Cada etiqueta lleva "CAJA X / N", los datos del proyecto y la lista de contenido. El botón **Imprimir etiquetas** abre directamente el diálogo de impresión; **Etiquetas PDF** las descarga.
 4. **Generar el albarán / manifiesto en PDF** que documenta todo lo enviado, con casillas de firma (empacado, transportista, recibido).
 5. **Control de retorno**: cuando vuelve el material, se marca lo que ha regresado (o la cantidad) y se anotan incidencias. La app muestra lo que falta y genera un **informe de retorno en PDF** con el material faltante.
+
+## Idiomas
+
+Español, English y Deutsch (selector arriba a la derecha). Las pantallas y los PDF salen en el idioma elegido.
+
+## Imprimir en Zebra / ZDesigner (100×100 mm)
+
+1. En la app elige el tamaño **Zebra / ZDesigner 100×100 mm** y pulsa **Imprimir etiquetas**.
+2. En el diálogo de impresión elige la impresora **ZDesigner**, tamaño de papel **100×100 mm**, escala **100 % / Tamaño real** y márgenes **ninguno**.
+3. La primera vez, configura también en Windows (Impresoras → ZDesigner → Preferencias de impresión) el tamaño de etiqueta 100×100 mm, para que el driver no corte ni escale.
 
 ## Uso
 

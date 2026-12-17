@@ -8,12 +8,13 @@
 </head>
 <body>
   <header class="topbar">
-    <h1><a href="#" id="go-home">📦 Etiquetas de Transporte</a></h1>
+    <h1><a href="#" id="go-home" data-i18n="appTitle">📦 Etiquetas de Transporte</a></h1>
     <div class="topbar-actions">
-      <button id="btn-new" class="primary">+ Nuevo envío</button>
-      <button id="btn-export" title="Descarga una copia de seguridad de todos los envíos">Exportar copia</button>
-      <label class="button" title="Carga una copia de seguridad (.json)">
-        Importar copia
+      <select id="lang" aria-label="Idioma / Language / Sprache"></select>
+      <button id="btn-new" class="primary" data-i18n="newShipment">+ Nuevo envío</button>
+      <button id="btn-export" data-i18n="export" data-i18n-title="exportTitle">Exportar copia</button>
+      <label class="button" data-i18n-title="importTitle">
+        <span data-i18n="import">Importar copia</span>
         <input type="file" id="file-import" accept=".json,application/json" hidden>
       </label>
     </div>
@@ -21,13 +22,11 @@
 
   <main id="app"></main>
 
-  <footer class="foot">
-    Los datos se guardan en este navegador. Usa <b>Exportar copia</b> con regularidad para no perderlos
-    o para pasarlos a otro ordenador.
-  </footer>
+  <footer class="foot" data-i18n="footer"></footer>
 
   <script src="vendor/jspdf.umd.min.js"></script>
   <script src="vendor/jspdf.plugin.autotable.min.js"></script>
+  <script src="i18n.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

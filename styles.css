@@ -95,3 +95,5 @@ tr.complete td { background: #eef8f0; }
   pointer-events: none;
 }
 .toast.show { opacity: 1; }
+#lang { font: inherit; font-size: 14px; border-radius: 6px; padding: 6px 8px; border: 1px solid var(--line); }
+#label-size { font: inherit; font-size: 14px; border-radius: 6px; padding: 6px 8px; border: 1px solid var(--line); }
