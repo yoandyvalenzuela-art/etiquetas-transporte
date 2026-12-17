@@ -492,7 +492,7 @@
 
   // Datos de la empresa para el pie de etiqueta (logo, web, teléfono)
   const COMPANY_KEY = STORE_KEY + ".company";
-  const COMPANY_DEFAULT = { name: "mu&te", sub: "PRODUCTIONS", web: "", phone: "", logo: "" };
+  const COMPANY_DEFAULT = { name: "mu&te", sub: "PRODUCTIONS", web: "www.mu-te.de", phone: "+49 711 25 25 92 00", logo: "" };
   function getCompany() {
     try { return Object.assign({}, COMPANY_DEFAULT, JSON.parse(localStorage.getItem(COMPANY_KEY) || "{}")); }
     catch (e) { return Object.assign({}, COMPANY_DEFAULT); }
