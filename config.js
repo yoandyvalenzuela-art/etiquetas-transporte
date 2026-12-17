@@ -7,6 +7,6 @@
  * NUNCA pongas aquí la clave "service_role" / "secret".
  */
 window.SUPABASE_CONFIG = {
-  url: "",
-  anonKey: "",
+  url: "https://fqnvxknzhvrqohhrikjy.supabase.co",
+  anonKey: "sb_publishable_w7lUCvpKm5H2l1JvGpiCyg_wuGV1Xcc",
 };

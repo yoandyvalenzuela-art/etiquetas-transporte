@@ -1169,7 +1169,8 @@
     } catch (e) {
       console.error(e);
       sessionStarted = null;
-      app.innerHTML = `<div class="card"><p>${t("loadError")}</p><p class="muted">${esc(e.message || e)}</p>
+      const noSchema = /PGRST205|42P01|schema cache|does not exist/i.test(String((e && (e.code + " " + e.message)) || e));
+      app.innerHTML = `<div class="card"><p>${noSchema ? t("noSchema") : t("loadError")}</p><p class="muted">${esc(e.message || e)}</p>
         <button class="primary" id="load-retry">${t("retry")}</button></div>`;
       document.getElementById("load-retry").addEventListener("click", () => startSession(user, true));
     }
