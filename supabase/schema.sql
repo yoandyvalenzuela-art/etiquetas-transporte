@@ -195,6 +195,12 @@ drop trigger if exists settings_stamp on public.settings;
 create trigger settings_stamp before insert or update on public.settings
   for each row execute function public.stamp_setting();
 
+-- ---------- Permisos de las tablas ----------
+-- Permisos de acceso para los usuarios conectados (los proyectos nuevos de Supabase no los dan solos)
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.profiles, public.shipments, public.boxes, public.items, public.settings to authenticated;
+grant execute on function public.app_role() to authenticated;
+
 -- ---------- Seguridad por filas (RLS) ----------
 alter table public.profiles  enable row level security;
 alter table public.shipments enable row level security;
