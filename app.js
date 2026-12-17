@@ -224,6 +224,7 @@
               <img id="logo-prev" alt="" style="max-height:40px;max-width:200px;display:none;border:1px solid var(--line)">
               <label class="button">${t("logoUpload")}<input type="file" id="logo-file" accept="image/png,image/jpeg" hidden></label>
               <button id="logo-del" class="small danger">${t("logoRemove")}</button>
+              <button id="logo-reset" class="small">${t("logoReset")}</button>
               <span class="muted" style="font-size:13px">${t("logoHint")}</span>
             </div>
           </div>
@@ -295,7 +296,7 @@
       inp.addEventListener("input", () => { const c = getCompany(); c[inp.dataset.company] = inp.value; saveCompany(c); });
     });
     const prev = document.getElementById("logo-prev");
-    const showLogo = () => { const c = getCompany(); prev.src = c.logo || ""; prev.style.display = c.logo ? "" : "none"; };
+    const showLogo = () => { const c = getCompany(); const l = c.logo || (c.useDefaultLogo !== false ? window.DEFAULT_LOGO : ""); prev.src = l || ""; prev.style.display = l ? "" : "none"; };
     showLogo();
     document.getElementById("logo-file").addEventListener("change", (e) => {
       const f = e.target.files[0]; e.target.value = ""; if (!f) return;
@@ -305,11 +306,14 @@
         const sc = Math.min(1, 800 / img.width);
         const cv = document.createElement("canvas"); cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc);
         const cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height);
-        const c = getCompany(); c.logo = cv.toDataURL("image/png"); saveCompany(c); showLogo(); URL.revokeObjectURL(img.src);
+        const c = getCompany(); c.logo = cv.toDataURL("image/png"); c.useDefaultLogo = true; saveCompany(c); showLogo(); URL.revokeObjectURL(img.src);
       };
       img.src = URL.createObjectURL(f);
     });
-    document.getElementById("logo-del").addEventListener("click", () => { const c = getCompany(); c.logo = ""; saveCompany(c); showLogo(); });
+    document.getElementById("logo-del").addEventListener("click", () => {
+      const c = getCompany(); if (c.logo) c.logo = ""; else c.useDefaultLogo = false; saveCompany(c); showLogo();
+    });
+    document.getElementById("logo-reset").addEventListener("click", () => { const c = getCompany(); c.logo = ""; c.useDefaultLogo = true; saveCompany(c); showLogo(); });
     const cal = getCal();
     app.querySelectorAll("[data-cal]").forEach((inp) => {
       inp.value = cal[inp.dataset.cal];
@@ -504,13 +508,14 @@
     const c = getCompany();
     const bottom = Y0 + BH;
     const fh = 13 * k;
-    if (c.logo) {
+    const logo = c.logo || (c.useDefaultLogo !== false ? window.DEFAULT_LOGO : "");
+    if (logo) {
       try {
-        const props = doc.getImageProperties(c.logo);
-        const maxW = BW * 0.45, maxH = 11 * k;
+        const props = doc.getImageProperties(logo);
+        const maxW = BW * 0.42, maxH = 11.5 * k;
         let w = maxW, h = (props.height / props.width) * w;
         if (h > maxH) { h = maxH; w = (props.width / props.height) * h; }
-        doc.addImage(c.logo, X0, bottom - h - 1 * k, w, h);
+        doc.addImage(logo, X0, bottom - h - 1 * k, w, h);
       } catch (e) { console.error(e); }
     } else if (c.name) {
       doc.setTextColor(0); doc.setFont("helvetica", "bold"); doc.setFontSize(21 * k);

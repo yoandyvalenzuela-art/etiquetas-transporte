@@ -1,7 +1,8 @@
 /* Traducciones: Español (es), English (en), Deutsch (de) */
 window.I18N = {
   es: {
-    companyTitle: "Pie de etiqueta (empresa)", companyHelp: "logo, web y teléfono que salen abajo en cada etiqueta", companyName: "Nombre / marca", companySub: "Subtítulo", companyWeb: "Web", companyPhone: "Teléfono", companyLogo: "Logo (opcional, sustituye al nombre)", logoUpload: "Subir logo (PNG/JPG)", logoRemove: "Quitar logo", logoHint: "Mejor en negro sobre fondo blanco.",
+    logoReset: "Usar logo mu&te",
+    companyTitle: "Pie de etiqueta (empresa)", companyHelp: "logo, web y teléfono que salen abajo en cada etiqueta", companyName: "Nombre / marca", companySub: "Subtítulo", companyWeb: "Web", companyPhone: "Teléfono", companyLogo: "Logo", logoUpload: "Subir logo (PNG/JPG)", logoRemove: "Quitar logo", logoHint: "Mejor en negro sobre fondo blanco.",
     calTitle: "Ajuste de impresión", calMargin: "Margen", calDx: "Mover a la derecha", calDy: "Mover abajo",
     appTitle: "📦 Etiquetas de Transporte", newShipment: "+ Nuevo envío",
     export: "Exportar copia", exportTitle: "Descarga una copia de seguridad de todos los envíos",
@@ -56,7 +57,8 @@ window.I18N = {
     printHelp: "Zebra: en el diálogo de impresión elige la impresora ZDesigner, tamaño 102×102 mm, escala 100 % / «Tamaño real» y sin márgenes.",
   },
   en: {
-    companyTitle: "Label footer (company)", companyHelp: "logo, website and phone shown at the bottom of each label", companyName: "Name / brand", companySub: "Subtitle", companyWeb: "Website", companyPhone: "Phone", companyLogo: "Logo (optional, replaces the name)", logoUpload: "Upload logo (PNG/JPG)", logoRemove: "Remove logo", logoHint: "Best in black on a white background.",
+    logoReset: "Use mu&te logo",
+    companyTitle: "Label footer (company)", companyHelp: "logo, website and phone shown at the bottom of each label", companyName: "Name / brand", companySub: "Subtitle", companyWeb: "Website", companyPhone: "Phone", companyLogo: "Logo", logoUpload: "Upload logo (PNG/JPG)", logoRemove: "Remove logo", logoHint: "Best in black on a white background.",
     calTitle: "Print adjustment", calMargin: "Margin", calDx: "Move right", calDy: "Move down",
     appTitle: "📦 Shipping Labels", newShipment: "+ New shipment",
     export: "Export backup", exportTitle: "Download a backup of all shipments",
@@ -111,7 +113,8 @@ window.I18N = {
     printHelp: "Zebra: in the print dialog choose the ZDesigner printer, 102×102 mm paper, scale 100 % / “Actual size” and no margins.",
   },
   de: {
-    companyTitle: "Etikettenfuß (Firma)", companyHelp: "Logo, Website und Telefon unten auf jedem Etikett", companyName: "Name / Marke", companySub: "Untertitel", companyWeb: "Website", companyPhone: "Telefon", companyLogo: "Logo (optional, ersetzt den Namen)", logoUpload: "Logo hochladen (PNG/JPG)", logoRemove: "Logo entfernen", logoHint: "Am besten schwarz auf weißem Grund.",
+    logoReset: "mu&te-Logo verwenden",
+    companyTitle: "Etikettenfuß (Firma)", companyHelp: "Logo, Website und Telefon unten auf jedem Etikett", companyName: "Name / Marke", companySub: "Untertitel", companyWeb: "Website", companyPhone: "Telefon", companyLogo: "Logo", logoUpload: "Logo hochladen (PNG/JPG)", logoRemove: "Logo entfernen", logoHint: "Am besten schwarz auf weißem Grund.",
     calTitle: "Druckanpassung", calMargin: "Rand", calDx: "Nach rechts", calDy: "Nach unten",
     appTitle: "📦 Versandetiketten", newShipment: "+ Neue Sendung",
     export: "Sicherung exportieren", exportTitle: "Sicherungskopie aller Sendungen herunterladen",

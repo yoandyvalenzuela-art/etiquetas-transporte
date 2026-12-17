@@ -22,7 +22,7 @@ Si la impresión sale desplazada o cortada, usa **Ajuste de impresión** (margen
 
 La etiqueta de caja es sencilla, sin marco y con solo tres líneas finas, para no gastar ni romper la cinta térmica. Los demás documentos tampoco llevan fondos negros.
 
-**Pie de etiqueta (empresa):** en el envío, abre "Pie de etiqueta (empresa)" para poner la web, el teléfono y subir el logo (PNG/JPG, en negro sobre blanco). Si no hay logo, sale el nombre "mu&te PRODUCTIONS" en texto.
+**Pie de etiqueta (empresa):** en el envío, abre "Pie de etiqueta (empresa)" para poner la web, el teléfono y subir el logo (PNG/JPG, en negro sobre blanco). Por defecto sale el logo original de mu&te PRODUCTIONS (`logo-mute.png`, incrustado en `logo.js`).
 
 ## Uso
 
