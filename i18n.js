@@ -1,6 +1,7 @@
 /* Traducciones: Español (es), English (en), Deutsch (de) */
 window.I18N = {
   es: {
+    calTitle: "Ajuste de impresión", calMargin: "Margen", calDx: "Mover a la derecha", calDy: "Mover abajo",
     appTitle: "📦 Etiquetas de Transporte", newShipment: "+ Nuevo envío",
     export: "Exportar copia", exportTitle: "Descarga una copia de seguridad de todos los envíos",
     import: "Importar copia", importTitle: "Carga una copia de seguridad (.json)",
@@ -14,7 +15,7 @@ window.I18N = {
     f_projectName: "Nombre del proyecto", f_projectNumber: "Número de proyecto", f_destination: "Destino (lugar de envío)",
     f_address: "Dirección / contacto en destino", f_projectManager: "Jefe de proyecto", f_packer: "Empacado por",
     f_date: "Fecha de envío", f_notes: "Observaciones",
-    back: "← Envíos", labelSize: "Tamaño de etiqueta", size_100x100: "Zebra / ZDesigner 100×100 mm",
+    back: "← Envíos", labelSize: "Formato de impresión (etiquetas y albarán)", size_102x102: "Zebra / ZDesigner 102×102 mm",
     size_a4: "Etiqueta A4 (1 por hoja)", size_a5: "Etiqueta A5", size_a6: "Etiqueta A6 (105×148 mm)",
     size_100x150: "Etiqueta térmica 100×150 mm",
     printLabels: "🖨️ Imprimir etiquetas", printLabelsTitle: "Abre las etiquetas listas para imprimir",
@@ -51,9 +52,10 @@ window.I18N = {
     importSummary: "La copia tiene {0} envíos ({1} nuevos, {2} ya existen).",
     importUpdate: "Aceptar: añadir los nuevos y ACTUALIZAR los que ya existen.\nCancelar: no importar nada.",
     importAsk: "¿Importar?", imported: "Copia importada", importError: "No se pudo leer el archivo. ¿Es una copia exportada desde esta app?",
-    printHelp: "Zebra: en el diálogo de impresión elige la impresora ZDesigner, tamaño 100×100 mm, escala 100 % / «Tamaño real» y sin márgenes.",
+    printHelp: "Zebra: en el diálogo de impresión elige la impresora ZDesigner, tamaño 102×102 mm, escala 100 % / «Tamaño real» y sin márgenes.",
   },
   en: {
+    calTitle: "Print adjustment", calMargin: "Margin", calDx: "Move right", calDy: "Move down",
     appTitle: "📦 Shipping Labels", newShipment: "+ New shipment",
     export: "Export backup", exportTitle: "Download a backup of all shipments",
     import: "Import backup", importTitle: "Load a backup file (.json)",
@@ -67,7 +69,7 @@ window.I18N = {
     f_projectName: "Project name", f_projectNumber: "Project number", f_destination: "Destination (ship to)",
     f_address: "Address / contact at destination", f_projectManager: "Project manager", f_packer: "Packed by",
     f_date: "Ship date", f_notes: "Notes",
-    back: "← Shipments", labelSize: "Label size", size_100x100: "Zebra / ZDesigner 100×100 mm",
+    back: "← Shipments", labelSize: "Print format (labels and packing list)", size_102x102: "Zebra / ZDesigner 102×102 mm",
     size_a4: "A4 label (1 per sheet)", size_a5: "A5 label", size_a6: "A6 label (105×148 mm)",
     size_100x150: "Thermal label 100×150 mm",
     printLabels: "🖨️ Print labels", printLabelsTitle: "Open the labels ready to print",
@@ -104,9 +106,10 @@ window.I18N = {
     importSummary: "The backup has {0} shipments ({1} new, {2} already exist).",
     importUpdate: "OK: add the new ones and UPDATE the existing ones.\nCancel: import nothing.",
     importAsk: "Import?", imported: "Backup imported", importError: "Could not read the file. Is it a backup exported from this app?",
-    printHelp: "Zebra: in the print dialog choose the ZDesigner printer, 100×100 mm paper, scale 100 % / “Actual size” and no margins.",
+    printHelp: "Zebra: in the print dialog choose the ZDesigner printer, 102×102 mm paper, scale 100 % / “Actual size” and no margins.",
   },
   de: {
+    calTitle: "Druckanpassung", calMargin: "Rand", calDx: "Nach rechts", calDy: "Nach unten",
     appTitle: "📦 Versandetiketten", newShipment: "+ Neue Sendung",
     export: "Sicherung exportieren", exportTitle: "Sicherungskopie aller Sendungen herunterladen",
     import: "Sicherung importieren", importTitle: "Sicherungsdatei (.json) laden",
@@ -120,7 +123,7 @@ window.I18N = {
     f_projectName: "Projektname", f_projectNumber: "Projektnummer", f_destination: "Ziel (Lieferort)",
     f_address: "Adresse / Kontakt am Ziel", f_projectManager: "Projektleiter", f_packer: "Verpackt von",
     f_date: "Versanddatum", f_notes: "Bemerkungen",
-    back: "← Sendungen", labelSize: "Etikettengröße", size_100x100: "Zebra / ZDesigner 100×100 mm",
+    back: "← Sendungen", labelSize: "Druckformat (Etiketten und Lieferschein)", size_102x102: "Zebra / ZDesigner 102×102 mm",
     size_a4: "Etikett A4 (1 pro Blatt)", size_a5: "Etikett A5", size_a6: "Etikett A6 (105×148 mm)",
     size_100x150: "Thermoetikett 100×150 mm",
     printLabels: "🖨️ Etiketten drucken", printLabelsTitle: "Etiketten druckfertig öffnen",
@@ -157,6 +160,6 @@ window.I18N = {
     importSummary: "Die Sicherung enthält {0} Sendungen ({1} neu, {2} bereits vorhanden).",
     importUpdate: "OK: neue hinzufügen und vorhandene AKTUALISIEREN.\nAbbrechen: nichts importieren.",
     importAsk: "Importieren?", imported: "Sicherung importiert", importError: "Die Datei konnte nicht gelesen werden. Ist es eine aus dieser App exportierte Sicherung?",
-    printHelp: "Zebra: im Druckdialog den Drucker ZDesigner wählen, Papier 100×100 mm, Skalierung 100 % / „Tatsächliche Größe“ und keine Ränder.",
+    printHelp: "Zebra: im Druckdialog den Drucker ZDesigner wählen, Papier 102×102 mm, Skalierung 100 % / „Tatsächliche Größe“ und keine Ränder.",
   },
 };
