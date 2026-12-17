@@ -26,14 +26,54 @@ La etiqueta de caja es sencilla, sin marco y con solo tres líneas finas, para n
 
 ## Uso
 
-Abre la app desde GitHub Pages (ver abajo) o simplemente abre `index.html` en el navegador. No necesita servidor ni instalación.
+Abre la app desde GitHub Pages (ver abajo) o simplemente abre `index.html` en el navegador. No necesita servidor propio.
 
 ## Dónde se guardan los datos
 
-Los envíos se guardan **en el navegador** (localStorage) del ordenador donde se usa la app.
+La app funciona de dos maneras:
 
-- **Exportar copia** descarga un archivo `.json` con todos los envíos. Hazlo con regularidad.
-- **Importar copia** carga ese archivo (en otro ordenador o después de borrar el navegador).
+- **Sin configurar (como antes):** los envíos se guardan **en el navegador** (localStorage) de cada ordenador. *Exportar copia* / *Importar copia* sirven para pasar los datos de un ordenador a otro.
+- **Con base de datos compartida (Supabase):** cada persona entra con su correo y contraseña, todo el equipo ve los mismos envíos desde cualquier ordenador o móvil, y los cambios de los demás aparecen solos. Queda registrado quién creó cada envío, quién lo modificó por última vez y quién contó cada línea del retorno.
+
+## Base de datos compartida y usuarios (Supabase)
+
+### Roles
+
+| Rol | Qué puede hacer |
+| --- | --- |
+| **Administrador** | Todo, y da o quita acceso a los usuarios (botón *👥 Usuarios*). |
+| **Almacén** | Crear, editar, duplicar y borrar envíos; imprimir etiquetas y albarán; control de retorno. |
+| **Jefe de proyecto** | Ver todos los envíos, imprimir, y hacer el control de retorno. No puede cambiar ni borrar envíos. |
+| **Pendiente** | Cuenta nueva sin acceso, hasta que un administrador le da un rol. |
+
+La primera cuenta que se crea es **administrador**. Las demás entran como *pendiente*.
+Los permisos se comprueban en la propia base de datos (Row Level Security), no solo en la pantalla.
+
+### Puesta en marcha (una vez)
+
+1. Crea una cuenta gratuita en [supabase.com](https://supabase.com) y un proyecto nuevo.
+   En **Region** elige **Central EU (Frankfurt)**. Guarda la contraseña de la base de datos en un sitio seguro.
+2. En el proyecto abre **SQL Editor → New query**, pega todo el contenido de
+   [`supabase/schema.sql`](supabase/schema.sql) y pulsa **Run**. (Si avisa de que hay operaciones "destructivas", es por los `drop … if exists`: se puede aceptar. El script se puede ejecutar varias veces.)
+3. En **Authentication → URL Configuration**, pon en **Site URL** la dirección de la app en GitHub Pages
+   (por ejemplo `https://<tu-usuario>.github.io/etiquetas-transporte/`) y añádela también en **Redirect URLs**.
+   Así funcionan los enlaces de confirmación y de "olvidé la contraseña".
+4. En **Project Settings → API** (o *API Keys*) copia la **Project URL** y la clave **anon public** / **Publishable key**
+   y ponlas en [`config.js`](config.js). Esa clave es pública a propósito. **Nunca** pongas la clave `service_role` / `secret`.
+5. Abre la app y crea tu cuenta: serás el administrador. Después cada compañero crea la suya y tú le das el rol en *👥 Usuarios*.
+
+### Pasar los datos antiguos
+
+- Al entrar en un ordenador que ya tenía envíos guardados en el navegador, la app muestra un aviso
+  **"Hay N envíos guardados solo en este navegador"** con el botón **Subir a la base compartida**.
+- También se puede usar **Importar copia** con un archivo `.json` exportado antes.
+
+### Bueno saber
+
+- Plan gratuito de Supabase: suficiente para un equipo pequeño. Los proyectos gratuitos se **pausan tras una semana sin uso**; se reactivan desde el panel de Supabase. El plan Pro (unos 25 $/mes) no se pausa e incluye copias diarias.
+- **Exportar copia** sigue funcionando y descarga una copia de seguridad de todo.
+- El pie de etiqueta (logo, web, teléfono) se comparte entre todos. El *ajuste de impresión* y el formato de etiqueta se guardan en cada ordenador, porque dependen de su impresora.
+- Si dos personas cambian la misma línea a la vez, se queda el último cambio.
 
 ## Publicar con GitHub Pages
 
@@ -42,10 +82,12 @@ Los envíos se guardan **en el navegador** (localStorage) del ordenador donde se
 3. En un minuto la app estará en `https://<tu-usuario>.github.io/<nombre-del-repo>/`.
 
 > En cuentas gratuitas de GitHub, Pages solo funciona si el repositorio es **público**
-> (Settings → General → Danger Zone → Change visibility). Los datos de los envíos no se suben
-> al repositorio: se quedan en cada navegador, así que hacerlo público solo publica el código.
+> (Settings → General → Danger Zone → Change visibility). Los datos de los envíos no están en el
+> repositorio (están en cada navegador o en Supabase), así que hacerlo público solo publica el código.
+> La clave de `config.js` puede ser pública: sin usuario y contraseña con rol no se puede leer nada.
 
 ## Librerías incluidas
 
 - [jsPDF](https://github.com/parallax/jsPDF) 2.5.2 (MIT)
 - [jsPDF-AutoTable](https://github.com/simonbengtsson/jsPDF-AutoTable) 3.8.4 (MIT)
+- [supabase-js](https://github.com/supabase/supabase-js) 2.120.1 (MIT)
