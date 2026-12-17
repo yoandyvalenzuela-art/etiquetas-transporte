@@ -20,7 +20,9 @@ Español, English y Deutsch (selector arriba a la derecha). Las pantallas y los 
 
 Si la impresión sale desplazada o cortada, usa **Ajuste de impresión** (margen y mover a la derecha/abajo, en mm) debajo de los botones. Se guarda en el navegador.
 
-Las etiquetas y documentos no llevan fondos negros: solo texto y líneas finas, para gastar menos.
+La etiqueta de caja es sencilla, sin marco y con solo tres líneas finas, para no gastar ni romper la cinta térmica. Los demás documentos tampoco llevan fondos negros.
+
+**Pie de etiqueta (empresa):** en el envío, abre "Pie de etiqueta (empresa)" para poner la web, el teléfono y subir el logo (PNG/JPG, en negro sobre blanco). Si no hay logo, sale el nombre "mu&te PRODUCTIONS" en texto.
 
 ## Uso
 

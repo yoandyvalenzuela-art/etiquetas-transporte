@@ -211,6 +211,24 @@
           <label>${t("calDy")} <input type="number" step="0.5" data-cal="dy"> mm</label>
         </div>
       </div>
+      <details class="card company" style="padding:10px 16px">
+        <summary><b>${t("companyTitle")}</b> <span class="muted">· ${t("companyHelp")}</span></summary>
+        <div class="grid" style="margin-top:10px">
+          <div class="field"><label>${t("companyName")}</label><input data-company="name"></div>
+          <div class="field"><label>${t("companySub")}</label><input data-company="sub"></div>
+          <div class="field"><label>${t("companyWeb")}</label><input data-company="web" placeholder="www.…"></div>
+          <div class="field"><label>${t("companyPhone")}</label><input data-company="phone" placeholder="+49 …"></div>
+          <div class="field wide">
+            <label>${t("companyLogo")}</label>
+            <div class="row">
+              <img id="logo-prev" alt="" style="max-height:40px;max-width:200px;display:none;border:1px solid var(--line)">
+              <label class="button">${t("logoUpload")}<input type="file" id="logo-file" accept="image/png,image/jpeg" hidden></label>
+              <button id="logo-del" class="small danger">${t("logoRemove")}</button>
+              <span class="muted" style="font-size:13px">${t("logoHint")}</span>
+            </div>
+          </div>
+        </div>
+      </details>
 
       <div class="card">
         <h2>${t("shipmentData")}</h2>
@@ -271,6 +289,27 @@
     if (!sizeSel.value) sizeSel.value = "102x102";
     const syncHelp = () => { document.getElementById("print-help").style.display = THERMAL[sizeSel.value] ? "" : "none"; };
     syncHelp(); sizeSel.addEventListener("change", syncHelp);
+    const comp = getCompany();
+    app.querySelectorAll("[data-company]").forEach((inp) => {
+      inp.value = comp[inp.dataset.company] || "";
+      inp.addEventListener("input", () => { const c = getCompany(); c[inp.dataset.company] = inp.value; saveCompany(c); });
+    });
+    const prev = document.getElementById("logo-prev");
+    const showLogo = () => { const c = getCompany(); prev.src = c.logo || ""; prev.style.display = c.logo ? "" : "none"; };
+    showLogo();
+    document.getElementById("logo-file").addEventListener("change", (e) => {
+      const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+      const img = new Image();
+      img.onload = () => {
+        // reducir y pasar a PNG en escala de grises para la impresora térmica
+        const sc = Math.min(1, 800 / img.width);
+        const cv = document.createElement("canvas"); cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc);
+        const cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height);
+        const c = getCompany(); c.logo = cv.toDataURL("image/png"); saveCompany(c); showLogo(); URL.revokeObjectURL(img.src);
+      };
+      img.src = URL.createObjectURL(f);
+    });
+    document.getElementById("logo-del").addEventListener("click", () => { const c = getCompany(); c.logo = ""; saveCompany(c); showLogo(); });
     const cal = getCal();
     app.querySelectorAll("[data-cal]").forEach((inp) => {
       inp.value = cal[inp.dataset.cal];
@@ -451,102 +490,108 @@
     catch (e) { return { margin: 2, dx: 0, dy: 0 }; }
   }
 
+  // Datos de la empresa para el pie de etiqueta (logo, web, teléfono)
+  const COMPANY_KEY = STORE_KEY + ".company";
+  const COMPANY_DEFAULT = { name: "mu&te", sub: "PRODUCTIONS", web: "", phone: "", logo: "" };
+  function getCompany() {
+    try { return Object.assign({}, COMPANY_DEFAULT, JSON.parse(localStorage.getItem(COMPANY_KEY) || "{}")); }
+    catch (e) { return Object.assign({}, COMPANY_DEFAULT); }
+  }
+  function saveCompany(c) { localStorage.setItem(COMPANY_KEY, JSON.stringify(c)); }
+
+  // Pie: logo abajo a la izquierda, web y teléfono abajo a la derecha. Devuelve la altura usada.
+  function drawCompanyFooter(doc, X0, Y0, BW, BH, k) {
+    const c = getCompany();
+    const bottom = Y0 + BH;
+    const fh = 13 * k;
+    if (c.logo) {
+      try {
+        const props = doc.getImageProperties(c.logo);
+        const maxW = BW * 0.45, maxH = 11 * k;
+        let w = maxW, h = (props.height / props.width) * w;
+        if (h > maxH) { h = maxH; w = (props.width / props.height) * h; }
+        doc.addImage(c.logo, X0, bottom - h - 1 * k, w, h);
+      } catch (e) { console.error(e); }
+    } else if (c.name) {
+      doc.setTextColor(0); doc.setFont("helvetica", "bold"); doc.setFontSize(21 * k);
+      doc.text(c.name, X0, bottom - 5.2 * k);
+      if (c.sub) {
+        doc.setFont("helvetica", "normal"); doc.setFontSize(5.6 * k);
+        doc.text(c.sub, X0 + 0.4 * k, bottom - 1.6 * k, { charSpace: 1.25 * k });
+      }
+    }
+    doc.setFont("helvetica", "bold"); doc.setFontSize(7.2 * k); doc.setTextColor(0);
+    const lines = [c.web, c.phone].filter(Boolean);
+    lines.forEach((l, i) => doc.text(l, X0 + BW, bottom - 1.8 * k - (lines.length - 1 - i) * 3.6 * k, { align: "right" }));
+    return fh;
+  }
+
+  // Etiqueta sencilla (como las de mu&te): sin marco, solo 3 líneas finas.
   function pdfLabels(s, sizeKey, mode) {
     const [W, H] = LABEL_SIZES[sizeKey] || LABEL_SIZES["102x102"];
     const cal = getCal();
     const doc = new jsPDF({ unit: "mm", format: [W, H], orientation: "portrait" });
-    const k = Math.min(W / 100, 2);        // escala respecto a 100 mm de ancho
-    const m = Math.max(0, Number(cal.margin) || 0); // margen exterior
+    const k = Math.min(W / 100, 2);
+    const m = Math.max(0, Number(cal.margin) || 0) + 4 * k; // margen blanco alrededor (sin marco)
     const X0 = m + (Number(cal.dx) || 0), Y0 = m + (Number(cal.dy) || 0);
-    const BW = W - 2 * m, BH = H - 2 * m;   // caja útil
-    const P = 1.5 * k;                       // relleno interior de cada celda
+    const BW = W - 2 * m, BH = H - 2 * m;
     const total = s.boxes.length;
-    const LW = 0.25, LW_OUT = 0.4;           // grosor de líneas (mm)
     doc.setDrawColor(0); doc.setTextColor(0);
+    const fit = (txt, w) => doc.splitTextToSize(String(txt || ""), w)[0] || "";
 
-    const small = (txt, x, y) => { doc.setFont("helvetica", "normal"); doc.setFontSize(5.6 * k); doc.setTextColor(70); doc.text(txt, x, y); doc.setTextColor(0); };
-    const fit = (txt, w) => doc.splitTextToSize(String(txt || "—"), w)[0];
-    const hline = (y) => { doc.setLineWidth(LW); doc.line(X0, y, X0 + BW, y); };
-    const vline = (x, y1, y2) => { doc.setLineWidth(LW); doc.line(x, y1, x, y2); };
-
-    // Cabecera de etiqueta. Devuelve la Y donde empieza la lista de contenido.
     function drawHeader(bi, b, cont) {
-      doc.setLineWidth(LW_OUT); doc.rect(X0, Y0, BW, BH);
-      let y = Y0;
-      // Fila 1: CAJA X / N | Nº proyecto
-      const r1 = 10 * k, split = X0 + BW * 0.55;
-      doc.setFont("helvetica", "bold"); doc.setFontSize((cont ? 11 : 16) * k);
-      doc.text(`${t("BOX")} ${bi + 1} / ${total}${cont ? " " + t("continued") : ""}`, X0 + P, y + r1 * 0.68);
-      vline(split, y, y + r1);
-      small(t("L_PROJECT"), split + P, y + 3 * k);
-      doc.setFont("helvetica", "bold"); doc.setFontSize(11 * k);
-      doc.text(fit(s.projectNumber, X0 + BW - split - 2 * P), split + P, y + r1 - 2.2 * k);
-      y += r1; hline(y);
-      if (cont) return y;
-
-      // Fila 2: nombre del proyecto
-      const r2 = 7.5 * k;
-      small(t("f_projectName").toUpperCase(), X0 + P, y + 2.6 * k);
-      doc.setFont("helvetica", "bold"); doc.setFontSize(9.5 * k);
-      doc.text(fit(s.projectName, BW - 2 * P), X0 + P, y + r2 - 1.5 * k);
-      y += r2; hline(y);
-
-      // Fila 3: destino + dirección
-      doc.setFont("helvetica", "bold"); doc.setFontSize(11 * k);
-      const dl = doc.splitTextToSize(s.destination || "—", BW - 2 * P).slice(0, 2);
-      doc.setFontSize(7 * k);
-      const al = s.address ? doc.splitTextToSize(s.address, BW - 2 * P).slice(0, 1) : [];
-      const r3 = 3.2 * k + dl.length * 4.4 * k + al.length * 3 * k + 1 * k;
-      small(t("L_DESTINATION"), X0 + P, y + 2.6 * k);
-      doc.setFont("helvetica", "bold"); doc.setFontSize(11 * k);
-      doc.text(dl, X0 + P, y + 6.6 * k);
-      if (al.length) { doc.setFont("helvetica", "normal"); doc.setFontSize(7 * k); doc.text(al, X0 + P, y + 6.6 * k + dl.length * 4.4 * k - 1.2 * k); }
-      y += r3; hline(y);
-
-      // Fila 4: jefe | empacado | fecha (+peso)
-      const r4 = 7.5 * k, c = BW / 3;
-      const cells = [[t("L_PM_SHORT"), s.projectManager], [t("L_PACKER"), s.packer],
-        [t("L_DATE") + (b.weight ? " · " + t("L_WEIGHT") : ""), fmtDate(s.date) + (b.weight ? " · " + b.weight + " kg" : "")]];
-      cells.forEach(([l, v], i) => {
-        const x = X0 + i * c;
-        if (i) vline(x, y, y + r4);
-        small(l, x + P, y + 2.6 * k);
-        doc.setFont("helvetica", "bold"); doc.setFontSize(7.8 * k);
-        doc.text(fit(v, c - 2 * P), x + P, y + r4 - 1.4 * k);
-      });
-      y += r4; hline(y);
-
-      if (b.label) {
-        const r5 = 5 * k;
-        doc.setFont("helvetica", "italic"); doc.setFontSize(7 * k);
-        doc.text(fit(b.label, BW - 2 * P), X0 + P, y + 3.5 * k);
-        y += r5; hline(y);
+      let y = Y0 + 5 * k;
+      const boxTxt = `${t("BOX")} ${bi + 1} / ${total}`;
+      doc.setFont("helvetica", "bold"); doc.setFontSize(10 * k);
+      const boxW = doc.getTextWidth(boxTxt);
+      doc.text(boxTxt, X0 + BW, y, { align: "right" });
+      const title = (b.label || s.projectName || shipmentTitle(s)) + (cont ? " " + t("continued") : "");
+      // reducir la letra del título hasta que quepa (mín. 9 pt)
+      let fs = 14 * k;
+      doc.setFontSize(fs);
+      while (fs > 9 * k && doc.getTextWidth(title) > BW - boxW - 4 * k) { fs -= 0.5 * k; doc.setFontSize(fs); }
+      doc.text(fit(title, BW - boxW - 4 * k), X0, y);
+      y += 4.2 * k;
+      if (!cont) {
+        doc.setFont("helvetica", "normal"); doc.setFontSize(7.2 * k);
+        const info = [
+          [s.projectNumber && `${t("colProjNo")} ${s.projectNumber}`, b.label ? s.projectName : ""].filter(Boolean).join(" · "),
+          s.destination && `${t("colDestination")}: ${[s.destination, s.address].filter(Boolean).join(", ")}`,
+          [s.projectManager && `${t("f_projectManager")}: ${s.projectManager}`, s.packer && `${t("f_packer")}: ${s.packer}`,
+            fmtDate(s.date), b.weight && b.weight + " kg"].filter(Boolean).join(" · "),
+        ].filter(Boolean);
+        info.forEach((l) => { doc.text(fit(l, BW), X0, y); y += 3.3 * k; });
+        y -= 1.2 * k;
       }
-      return y;
+      doc.setLineWidth(0.2); doc.line(X0, y, X0 + BW, y);   // línea 1
+      y += 5 * k;
+      doc.setFont("helvetica", "bold"); doc.setFontSize(9 * k);
+      doc.text(t("colContents"), X0, y);
+      return y + 2.5 * k;
     }
 
     s.boxes.forEach((b, bi) => {
       if (bi > 0) doc.addPage([W, H], "portrait");
       const y = drawHeader(bi, b, false);
-      const contTop = Y0 + 10 * k;
+      const footH = drawCompanyFooter(doc, X0, Y0, BW, BH, k);
       const items = b.items.filter(isFilled);
-      const qtyW = 11 * k, refW = BW * 0.28;
+      const hasRef = items.some((it) => (it.ref || "").trim());
+      const head = hasRef ? [[t("colQtyShort"), t("colMaterial"), t("colRefShort")]] : [[t("colQtyShort"), t("colMaterial")]];
+      const body = items.length ? items.map((it) => hasRef ? [String(qty(it)), it.description, it.ref] : [String(qty(it)), it.description])
+        : [["", t("emptyBox")]];
       doc.autoTable({
         startY: y,
-        margin: { left: X0, right: W - X0 - BW, top: contTop, bottom: H - (Y0 + BH) + 0.01 },
+        margin: { left: X0, right: W - X0 - BW, top: Y0 + 18 * k, bottom: H - (Y0 + BH) + footH + 2 * k },
         tableWidth: BW,
-        head: [[t("colQtyShort"), t("colContents"), t("colRefShort")]],
-        body: items.length ? items.map((it) => [String(qty(it)), it.description, it.ref]) : [["", t("emptyBox"), ""]],
+        head, body,
         theme: "plain",
-        styles: { fontSize: Math.min(7.5 * k, 11), cellPadding: { top: 0.9 * k, bottom: 0.9 * k, left: P, right: P },
-          textColor: 0, lineColor: 0, lineWidth: { bottom: 0.15 }, overflow: "linebreak", valign: "middle" },
-        headStyles: { fontStyle: "bold", fontSize: Math.min(6.5 * k, 10), lineWidth: { bottom: LW }, textColor: 0, fillColor: false },
-        columnStyles: { 0: { cellWidth: qtyW, halign: "center" }, 2: { cellWidth: refW } },
-        didDrawCell: (d) => {
-          // líneas verticales finas entre columnas
-          if (d.column.index > 0) { doc.setLineWidth(0.15); doc.line(d.cell.x, d.cell.y, d.cell.x, d.cell.y + d.cell.height); }
-        },
-        didDrawPage: (d) => { if (d.pageNumber > 1) drawHeader(bi, b, true); },
+        styles: { fontSize: Math.min(8.2 * k, 12), cellPadding: { top: 0.6 * k, bottom: 0.6 * k, left: 0.8 * k, right: 0.8 * k },
+          textColor: 0, lineWidth: 0, overflow: "linebreak" },
+        // Cabecera con una línea arriba y otra abajo (líneas 2 y 3); filas sin líneas
+        headStyles: { fontStyle: "bold", fontSize: Math.min(8 * k, 11), lineColor: 0, lineWidth: { top: 0.2, bottom: 0.2 },
+          cellPadding: { top: 1.6 * k, bottom: 1.6 * k, left: 0.8 * k, right: 0.8 * k } },
+        columnStyles: { 0: { cellWidth: 11 * k }, ...(hasRef ? { 2: { cellWidth: BW * 0.26 } } : {}) },
+        willDrawPage: (d) => { if (d.pageNumber > 1) { drawHeader(bi, b, true); drawCompanyFooter(doc, X0, Y0, BW, BH, k); } },
       });
     });
 
@@ -667,18 +712,18 @@
     const cal = getCal();
     const doc = new jsPDF({ unit: "mm", format: [W, H], orientation: "portrait" });
     const k = Math.min(W / 100, 2);
-    const m = Math.max(0, Number(cal.margin) || 0);
+    const m = Math.max(0, Number(cal.margin) || 0) + 3 * k;
     const X0 = m + (Number(cal.dx) || 0), Y0 = m + (Number(cal.dy) || 0);
     const BW = W - 2 * m, BH = H - 2 * m, P = 1.4 * k;
     const all = itemsOf(s);
     const small = (txt, x, y) => { doc.setFont("helvetica", "normal"); doc.setFontSize(5.4 * k); doc.setTextColor(70); doc.text(txt, x, y); doc.setTextColor(0); };
     const fit = (txt, w) => doc.splitTextToSize(String(txt || "—"), w)[0];
-    const hline = (y, lw) => { doc.setLineWidth(lw || 0.25); doc.line(X0, y, X0 + BW, y); };
-    const vline = (x, y1, y2) => { doc.setLineWidth(0.25); doc.line(x, y1, x, y2); };
+    const hline = () => {};
+    const rule = (y) => { doc.setLineWidth(0.2); doc.line(X0, y, X0 + BW, y); };
+    const vline = () => {};
     doc.setDrawColor(0); doc.setTextColor(0);
 
     function titleRow(cont) {
-      doc.setLineWidth(0.4); doc.rect(X0, Y0, BW, BH);
       const r = 8 * k, split = X0 + BW * 0.62;
       doc.setFont("helvetica", "bold"); doc.setFontSize(9.5 * k);
       doc.text(fit(t("manifestTitle") + (cont ? " " + t("continued") : ""), split - X0 - 2 * P), X0 + P, Y0 + r * 0.66);
@@ -686,7 +731,7 @@
       small(t("L_PROJECT"), split + P, Y0 + 2.6 * k);
       doc.setFont("helvetica", "bold"); doc.setFontSize(9.5 * k);
       doc.text(fit(s.projectNumber, X0 + BW - split - 2 * P), split + P, Y0 + r - 1.6 * k);
-      hline(Y0 + r);
+      rule(Y0 + r);
       return Y0 + r;
     }
     let y = titleRow(false);
@@ -714,7 +759,7 @@
     const body = [];
     s.boxes.forEach((b, bi) => {
       body.push([{ content: `${t("BOX")} ${bi + 1} / ${s.boxes.length}${b.label ? " · " + b.label : ""}${b.weight ? " · " + b.weight + " kg" : ""}`, colSpan: 5,
-        styles: { fontStyle: "bold", lineWidth: { bottom: 0.25 } } }]);
+        styles: { fontStyle: "bold" } }]);
       const items = b.items.filter(isFilled);
       if (!items.length) body.push(["", "", t("emptyBox"), "", ""]);
       items.forEach((it, ii) => body.push([`${bi + 1}.${ii + 1}`, String(qty(it)), it.description, it.ref, ""]));
@@ -728,11 +773,10 @@
       body,
       theme: "plain",
       styles: { fontSize: Math.min(6.8 * k, 10), cellPadding: { top: 0.8 * k, bottom: 0.8 * k, left: P, right: P },
-        textColor: 0, lineColor: 0, lineWidth: { bottom: 0.12 }, overflow: "linebreak", valign: "middle" },
-      headStyles: { fontStyle: "bold", fontSize: Math.min(6 * k, 9), lineWidth: { bottom: 0.3 } },
+        textColor: 0, lineColor: 0, lineWidth: 0, overflow: "linebreak", valign: "middle" },
+      headStyles: { fontStyle: "bold", fontSize: Math.min(6 * k, 9), lineWidth: { top: 0.2, bottom: 0.2 } },
       columnStyles: { 0: { cellWidth: 8 * k }, 1: { cellWidth: 11.5 * k, halign: "center" }, 3: { cellWidth: BW * 0.24 }, 4: { cellWidth: 7 * k } },
       didParseCell: (d) => { if (d.section === "head" && d.column.index === 4) d.cell.text = ["OK"]; },
-      didDrawCell: vlines,
       didDrawPage: (d) => { if (d.pageNumber > 1) titleRow(true); },
     });
     // Firmas compactas: Verpackt von | Empfangen
@@ -740,7 +784,6 @@
     const sigH = 15 * k;
     if (ys + sigH > Y0 + BH - 0.5) { doc.addPage([W, H], "portrait"); ys = titleRow(true); }
     const sy = Y0 + BH - sigH; // pegadas al pie de la etiqueta
-    hline(sy);
     [t("sigPacked"), t("sigReceived")].forEach((l, i) => {
       const x = X0 + i * half;
       if (i) vline(x, sy, Y0 + BH);
