@@ -44,9 +44,9 @@ La app funciona de dos maneras:
 | **Administrador** | Todo, y da o quita acceso a los usuarios (botón *👥 Usuarios*). |
 | **Almacén** | Crear, editar, duplicar y borrar envíos; imprimir etiquetas y albarán; control de retorno. |
 | **Jefe de proyecto** | Ver todos los envíos, imprimir, y hacer el control de retorno. No puede cambiar ni borrar envíos. |
-| **Pendiente** | Cuenta nueva sin acceso, hasta que un administrador le da un rol. |
+| **Pendiente** | Sin acceso. Sirve para quitar el acceso a alguien sin borrar su cuenta. |
 
-La primera cuenta que se crea es **administrador**. Las demás entran como *pendiente*.
+La primera cuenta que se crea es **administrador**. Las demás entran como **almacén**, y el administrador puede cambiarles el rol en *👥 Usuarios*.
 Los permisos se comprueban en la propia base de datos (Row Level Security), no solo en la pantalla.
 
 ### Puesta en marcha (una vez)
@@ -60,7 +60,7 @@ Los permisos se comprueban en la propia base de datos (Row Level Security), no s
    Así funcionan los enlaces de confirmación y de "olvidé la contraseña".
 4. En **Project Settings → API** (o *API Keys*) copia la **Project URL** y la clave **anon public** / **Publishable key**
    y ponlas en [`config.js`](config.js). Esa clave es pública a propósito. **Nunca** pongas la clave `service_role` / `secret`.
-5. Abre la app y crea tu cuenta: serás el administrador. Después cada compañero crea la suya y tú le das el rol en *👥 Usuarios*.
+5. Abre la app y crea tu cuenta: serás el administrador. Después cada compañero crea la suya (entra como almacén) y tú le cambias el rol en *👥 Usuarios* si hace falta.
 
 ### Pasar los datos antiguos
 

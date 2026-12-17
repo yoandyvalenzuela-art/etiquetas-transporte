@@ -7,7 +7,7 @@
 -- ---------- Usuarios y roles ----------
 -- Roles: admin (todo + gestiona usuarios), almacen (crea y edita envíos),
 --        jefe (jefe de proyecto: consulta todo y hace el control de retorno),
---        pendiente (cuenta nueva sin acceso hasta que un admin le dé un rol).
+--        pendiente (sin acceso; el admin puede ponerlo para quitar el acceso a alguien).
 create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   email text,
@@ -22,7 +22,8 @@ language sql stable security definer set search_path = public as $$
   select coalesce((select role from public.profiles where id = auth.uid()), 'pendiente');
 $$;
 
--- Crear el perfil al registrarse. El PRIMER usuario es admin.
+-- Crear el perfil al registrarse. El PRIMER usuario es admin; los demás entran como almacén
+-- (el admin puede cambiarles el rol después en la pantalla Usuarios).
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
@@ -30,7 +31,7 @@ begin
   values (
     new.id, new.email,
     coalesce(nullif(new.raw_user_meta_data ->> 'full_name', ''), split_part(new.email, '@', 1)),
-    case when exists (select 1 from public.profiles) then 'pendiente' else 'admin' end
+    case when exists (select 1 from public.profiles) then 'almacen' else 'admin' end
   )
   on conflict (id) do nothing;
   return new;
